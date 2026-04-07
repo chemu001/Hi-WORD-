@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>单词筛查与管理系统</title>
+    <!-- 添加 favicon 避免 404 -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f8fa;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        /* 界面容器 */
+        .screen-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* 界面样式 */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            background-color: white;
+            transition: transform 0.4s ease;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* 当前显示的界面 */
+        .screen.active {
+            transform: translateY(0);
+        }
+        
+        /* 上一个界面（上面） */
+        .screen.prev {
+            transform: translateY(-100%);
+        }
+        
+        /* 下一个界面（下面） */
+        .screen.next {
+            transform: translateY(100%);
+        }
+        
+        .screen-title {
+            font-size: 1.5rem;
+            color: #3498db;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            position: relative;
+            display: inline-block;
+        }
+        
+        .screen-title::after {
+            content: '';
+            position: absolute;
+            left: -10px;
+            right: -20px;
+            bottom: 0;
+            height: 12px;
+            background-color: rgba(52, 152, 219, 0.2);
+            z-index: 1;
+            border-radius: 3px;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        
+        textarea, input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+            resize: none;
+            flex: 1;
+        }
+        
+        .input-hint {
+            font-size: 0.85rem;
+            color: #7f8c8d;
+            margin-top: 8px;
+        }
+        
+        .result-box {
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            padding: 15px;
+            border: 1px solid #e9ecef;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .word-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .word-item {
+            background-color: #e3f2fd;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s;
+        }
+        
+        .word-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .unmastered {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+        
+        .new-word {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+        
+        .new-word.excluded {
+            background-color: #bdc3c7;
+            color: #7f8c8d;
+        }
+        
+        .new-word.editing {
+            background-color: #fff9c4;
+            color: #333;
+        }
+        
+        /* 统计模块 */
+        .stats-module {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: #7f8c8d;
+        }
+        
+        /* 模板编辑框容器 */
+        .template-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .template-editable {
+            flex: 1;
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            background-color: white;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            outline: none;
+            resize: none;
+        }
+        
+        .template-line {
+            min-height: 1.2em;
+            line-height: 1.2;
+            padding: 2px 5px;
+            margin: 1px 0;
+            border-radius: 3px;
+            white-space: pre;
+        }
+        
+        .template-line.error {
+            background-color: #fff3cd;
+            border-left: 4px solid #ffc107;
+        }
+        
+        .template-line.highlight {
+            background-color: #d4edda;
+            border-left: 4px solid #28a745;
+        }
+        
+        /* 查找框样式 */
+        .search-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            z-index: 2000;
+            display: none;
+            min-width: 300px;
+        }
+        
+        .search-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #3498db;
+            border-radius: 5px;
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+        
+        /* 便利贴样式 */
+        .sticky-note {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background-color: #3498db;
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            z-index: 3000;
+            display: none;
+            min-width: 300px;
+            max-width: 400px;
+            text-align: center;
+            transition: transform 0.3s ease-out;
+        }
+        
+        .sticky-note.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+        
+        .word-display {
+            font-size: 2rem;
+            margin-bottom: 30px;
+            font-weight: bold;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .note-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .note-button {
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .note-button:hover {
+            transform: translateY(-2px);
+        }
+        
+        .note-button.unmastered {
+            background-color: #e74c3c;
+            color: white;
+        }
+        
+        .note-button.mastered {
+            background-color: #2ecc71;
+            color: white;
+        }
+        
+        .note-button.return {
+            background-color: white;
+            color: #333;
+            border: 2px solid #3498db;
+        }
+        
+        /* 单词输入框样式 */
+        .words-input-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            z-index: 4000;
+            display: none;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        .words-textarea {
+            width: 100%;
+            height: 200px;
+            padding: 15px;
+            border: 2px solid #3498db;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            margin-bottom: 15px;
+            resize: vertical;
+        }
+        
+        .input-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        
+        /* 状态消息 */
+        .status-message {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 20px;
+            border-radius: 5px;
+            z-index: 1000;
+            max-width: 80%;
+            display: none;
+        }
+        
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        /* 退出提示 */
+        .exit-prompt {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            z-index: 2000;
+            display: none;
+            text-align: center;
+        }
+        
+        /* 长按复制指示器 */
+        .copy-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #2ecc71;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            z-index: 1500;
+            display: none;
+            font-size: 0.9rem;
+        }
+        
+        /* 双击更新指示器 */
+        .update-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #3498db;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            z-index: 1500;
+            display: none;
+            font-size: 0.9rem;
+        }
+        
+        /* 按钮样式 */
+        .button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.3s;
+        }
+        
+        .button.primary {
+            background-color: #3498db;
+            color: white;
+        }
+        
+        .button.primary:hover {
+            background-color: #2980b9;
+        }
+        
+        .button.secondary {
+            background-color: #95a5a6;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <!-- 界面容器 -->
+    <div class="screen-container">
+        <!-- 界面1: Inputing -->
+        <div class="screen active" id="screen-input">
+            <h2 class="screen-title">Inputing</h2>
+            
+            <div class="input-group">
+                <label>of"待筛"</label>
+                <textarea id="word-input" placeholder="例如：apple banana cat dog elephant flower garden house"></textarea>
+                <p class="input-hint">【输入操作】格式：英文小写（大写缩写词 除外）。内容：请注意单词的变形（无需注意单词的词性派生变化）</p>
+            </div>
+            
+            <div class="stats-module">
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="total-words">0</div>
+                        <div class="stat-label">总单词数</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="unmastered-count">0</div>
+                        <div class="stat-label">未掌握</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="new-words-count">0</div>
+                        <div class="stat-label">新单词</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 界面2: Printing -->
+        <div class="screen next" id="screen-print">
+            <h2 class="screen-title">Printing</h2>
+            
+            <div class="input-group">
+                <label>of"未掌握"</label>
+                <div class="result-box" id="unmastered-words">
+                    <div class="word-list" id="unmastered-list">
+                        <!-- 未掌握单词将在这里显示 -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="input-group">
+                <label>of"未检测"<span id="new-word-hint"></span></label>
+                <div class="result-box" id="new-words">
+                    <div class="word-list" id="new-words-list">
+                        <!-- 新单词将在这里显示 -->
+                    </div>
+                </div>
+                <p class="input-hint">【操作】单击＝是否选为模版候选；长按＝编辑（内容：大小写英文）</p>
+            </div>
+            
+            <div class="stats-module">
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="print-total-words">0</div>
+                        <div class="stat-label">总单词数</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="print-unmastered-count">0</div>
+                        <div class="stat-label">未掌握</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="print-new-words-count">0</div>
+                        <div class="stat-label">新单词</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 界面3: Dynamic Tracking -->
+        <div class="screen next" id="screen-dynamic">
+            <h2 class="screen-title">Dynamic Tracking OF Print←Input</h2>
+            
+            <div class="input-group">
+                <label>of"模版组"</label>
+                <div class="template-container">
+                    <div id="template-editable" class="template-editable" contenteditable="true" 
+                         placeholder="例如:able 1&#10;abandon 0&#10;about 1&#10;above 1&#10;abroad 0"></div>
+                </div>
+                <p class="input-hint">【格式of输入操作】单词 [空格/^t] 状态 (1=已掌握, 0=未掌握) *行of不知多少</p>
+            </div>
+            
+            <div class="stats-module">
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="dynamic-total-words">0</div>
+                        <div class="stat-label">总单词数</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="dynamic-unmastered-count">0</div>
+                        <div class="stat-label">未掌握</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="dynamic-new-words-count">0</div>
+                        <div class="stat-label">新单词</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 查找框 -->
+    <div id="search-box" class="search-box">
+        <input type="text" id="search-input" class="search-input" placeholder="输入要查找的单词...">
+        <button id="search-close" class="button primary" style="width: 100%;">关闭</button>
+    </div>
+    
+    <!-- 便利贴 -->
+    <div id="sticky-note" class="sticky-note">
+        <div class="word-display" id="note-word">单词</div>
+        <div class="note-buttons">
+            <button class="note-button unmastered" id="note-unmastered">【0】未掌握</button>
+            <button class="note-button mastered" id="note-mastered">【1】已掌握</button>
+            <button class="note-button return" id="note-return">⤶返回并更新到模板</button>
+        </div>
+    </div>
+    
+    <!-- 单词输入框 -->
+    <div id="words-input-box" class="words-input-box">
+        <h3>输入要添加到便利贴的单词</h3>
+        <textarea id="words-textarea" class="words-textarea" placeholder="每行一个单词，可以用空格或制表符分隔"></textarea>
+        <div class="input-buttons">
+            <button id="words-cancel" class="button secondary">取消</button>
+            <button id="words-submit" class="button primary">确定</button>
+        </div>
+    </div>
+    
+    <!-- 状态消息 -->
+    <div id="status-message" class="status-message"></div>
+    
+    <!-- 退出提示 -->
+    <div id="exit-prompt" class="exit-prompt">再操作一次执行命令"退出"</div>
+    
+    <!-- 长按复制指示器 -->
+    <div id="copy-indicator" class="copy-indicator">复制中...</div>
+    
+    <!-- 双击更新指示器 -->
+    <div id="update-indicator" class="update-indicator">更新模板中...</div>
+
+    <script>
+        // 单词数据模型
+        let wordTemplate = {};
+        let unmasteredWords = [];
+        let newWords = [];
+        let excludedWords = new Set(); // 被排除的新单词
+        let editMode = false; // 是否处于编辑模式
+        let editingWordElement = null; // 正在编辑的单词元素
+        
+        // 便利贴相关
+        let noteWords = []; // 便利贴单词列表
+        let currentNoteIndex = 0; // 当前便利贴显示的单词索引
+        let noteWordsHistory = []; // 便利贴单词历史（用于重新调出）
+        
+        // 界面管理
+        let currentScreenIndex = 0; // 0: input, 1: print, 2: dynamic
+        const screens = ['screen-input', 'screen-print', 'screen-dynamic'];
+        let isTransitioning = false;
+        
+        // 滑动控制
+        let startY = 0;
+        let isSwiping = false;
+        const SWIPE_THRESHOLD_PHONE = 0.3; // 手机滑动阈值（屏幕高度的30%）
+        const SCROLL_THRESHOLD_PC = 50; // PC滚轮阈值
+        
+        // 长按计时器
+        let longPressTimer = null;
+        const LONG_PRESS_DURATION = 2000; // 2秒长按复制
+        let wordLongPressTimer = null;
+        const WORD_LONG_PRESS_DURATION = 800; // 800毫秒长按编辑
+        
+        // 双击计时器
+        let clickCount = 0;
+        let clickTimer = null;
+        const DOUBLE_CLICK_DELAY = 300; // 双击检测延迟
+        
+        // DOM元素
+        const wordInput = document.getElementById('word-input');
+        const templateEditable = document.getElementById('template-editable');
+        const unmasteredList = document.getElementById('unmastered-list');
+        const newWordsList = document.getElementById('new-words-list');
+        const statusMessage = document.getElementById('status-message');
+        const copyIndicator = document.getElementById('copy-indicator');
+        const updateIndicator = document.getElementById('update-indicator');
+        
+        // 便利贴相关元素
+        const stickyNote = document.getElementById('sticky-note');
+        const noteWordDisplay = document.getElementById('note-word');
+        const noteUnmasteredBtn = document.getElementById('note-unmastered');
+        const noteMasteredBtn = document.getElementById('note-mastered');
+        const noteReturnBtn = document.getElementById('note-return');
+        
+        // 单词输入框元素
+        const wordsInputBox = document.getElementById('words-input-box');
+        const wordsTextarea = document.getElementById('words-textarea');
+        const wordsCancelBtn = document.getElementById('words-cancel');
+        const wordsSubmitBtn = document.getElementById('words-submit');
+        
+        // 查找框元素
+        const searchBox = document.getElementById('search-box');
+        const searchInput = document.getElementById('search-input');
+        const searchCloseBtn = document.getElementById('search-close');
+        
+        // 检测是否为移动设备
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        // KV存储相关
+        const USE_KV_STORAGE = false; // 暂时设置为false，等你在Vercel配置好KV后改为true
+        let kvClient = null;
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                // 尝试初始化KV客户端
+                if (USE_KV_STORAGE) {
+                    await initKVClient();
+                }
+                
+                // 加载保存的数据
+                await loadLocalData();
+                
+                // 设置输入框自动筛查
+                wordInput.addEventListener('blur', autoScreenAndNavigate);
+                
+                // 设置模板输入框的placeholder
+                setupTemplatePlaceholder();
+                
+                // 设置滑动事件监听
+                setupSwipeEvents();
+                
+                // 设置滚动事件监听
+                setupScrollEvents();
+                
+                // 设置长按复制和双击更新
+                setupGestureEvents();
+                
+                // 设置查找功能
+                setupSearchFunction();
+                
+                // 设置便利贴功能
+                setupStickyNoteFunction();
+                
+                // 设置单词输入框功能
+                setupWordsInputFunction();
+                
+                // 初始化显示
+                updateDisplay();
+                
+                console.log("应用初始化完成，使用存储方式：", USE_KV_STORAGE ? "Vercel KV" : "LocalStorage");
+            } catch (error) {
+                console.error("初始化失败:", error);
+                showMessage("应用初始化失败，请刷新页面重试", "error");
+            }
+        });
+        
+        // 初始化KV客户端
+        async function initKVClient() {
+            try {
+                // 动态导入Vercel KV
+                const { kv } = await import('https://esm.sh/@vercel/kv');
+                kvClient = kv;
+                console.log("KV客户端初始化成功");
+                return true;
+            } catch (error) {
+                console.warn("KV客户端初始化失败，将使用localStorage:", error);
+                return false;
+            }
+        }
+        
+        // 保存数据
+        async function saveLocalData() {
+            try {
+                const data = {
+                    wordTemplate: wordTemplate,
+                    noteWordsHistory: noteWordsHistory,
+                    lastUpdated: new Date().toISOString()
+                };
+                
+                if (USE_KV_STORAGE && kvClient) {
+                    // 使用Vercel KV存储
+                    await kvClient.set('word_screener_data', JSON.stringify(data));
+                    console.log("数据已保存到Vercel KV");
+                } else {
+                    // 使用localStorage
+                    localStorage.setItem('wordScreenerData', JSON.stringify(data));
+                    console.log("数据已保存到localStorage");
+                }
+            } catch (error) {
+                console.error("保存数据失败:", error);
+                // 尝试使用localStorage作为后备
+                try {
+                    const data = {
+                        wordTemplate: wordTemplate,
+                        noteWordsHistory: noteWordsHistory,
+                        lastUpdated: new Date().toISOString()
+                    };
+                    localStorage.setItem('wordScreenerData', JSON.stringify(data));
+                } catch (e) {
+                    console.error("localStorage也失败:", e);
+                }
+            }
+        }
+        
+        // 加载数据
+        async function loadLocalData() {
+            try {
+                let data = null;
+                
+                if (USE_KV_STORAGE && kvClient) {
+                    // 从Vercel KV加载
+                    const kvData = await kvClient.get('word_screener_data');
+                    if (kvData) {
+                        data = JSON.parse(kvData);
+                        console.log("从Vercel KV加载数据");
+                    }
+                }
+                
+                // 如果KV没有数据，尝试从localStorage加载
+                if (!data) {
+                    const savedData = localStorage.getItem('wordScreenerData');
+                    if (savedData) {
+                        data = JSON.parse(savedData);
+                        console.log("从localStorage加载数据");
+                    }
+                }
+                
+                if (data) {
+                    wordTemplate = data.wordTemplate || {};
+                    noteWordsHistory = data.noteWordsHistory || [];
+                    
+                    // 更新模板显示
+                    updateTemplateDisplay();
+                    updateStats();
+                    
+                    showMessage("数据加载成功", "success");
+                } else {
+                    // 没有保存的数据
+                    wordTemplate = {};
+                    noteWordsHistory = [];
+                    templateEditable.textContent = templateEditable.getAttribute('placeholder');
+                    templateEditable.style.color = '#7f8c8d';
+                    
+                    console.log("没有找到保存的数据，使用空模板");
+                }
+            } catch (error) {
+                console.error("加载数据失败:", error);
+                showMessage("加载数据失败，使用空模板", "error");
+                wordTemplate = {};
+                noteWordsHistory = [];
+            }
+        }
+        
+        // 设置模板输入框placeholder
+        function setupTemplatePlaceholder() {
+            if (!templateEditable.textContent.trim()) {
+                templateEditable.textContent = templateEditable.getAttribute('placeholder');
+                templateEditable.style.color = '#7f8c8d';
+            }
+            
+            templateEditable.addEventListener('focus', function() {
+                if (this.textContent === this.getAttribute('placeholder')) {
+                    this.textContent = '';
+                    this.style.color = '#333';
+                }
+            });
+            
+            templateEditable.addEventListener('blur', function() {
+                if (!this.textContent.trim()) {
+                    this.textContent = this.getAttribute('placeholder');
+                    this.style.color = '#7f8c8d';
+                }
+            });
+            
+            // 验证模板格式
+            templateEditable.addEventListener('input', function() {
+                if (this.textContent !== this.getAttribute('placeholder')) {
+                    this.style.color = '#333';
+                }
+                
+                // 移除所有错误高亮
+                const errorLines = this.querySelectorAll('.template-line.error');
+                errorLines.forEach(line => {
+                    line.classList.remove('error');
+                });
+                
+                // 移除所有查找高亮
+                const highlightLines = this.querySelectorAll('.template-line.highlight');
+                highlightLines.forEach(line => {
+                    line.classList.remove('highlight');
+                });
+            });
+        }
+        
+        // 自动筛查并导航
+        function autoScreenAndNavigate() {
+            const inputText = wordInput.value.trim();
+            if (!inputText) {
+                return;
+            }
+            
+            // 解析和清理输入单词
+            const words = parseAndCleanInputWords(inputText);
+            
+            // 重置结果
+            unmasteredWords = [];
+            newWords = [];
+            excludedWords.clear();
+            
+            // 筛查单词
+            words.forEach(word => {
+                if (wordTemplate.hasOwnProperty(word)) {
+                    if (wordTemplate[word] === 0) {
+                        unmasteredWords.push(word);
+                    }
+                } else {
+                    newWords.push(word);
+                }
+            });
+            
+            // 更新显示
+            updateDisplay();
+            showMessage(`筛查完成: 发现 ${unmasteredWords.length} 个未掌握单词, ${newWords.length} 个新单词`, "success");
+            
+            // 导航到Printing界面
+            setTimeout(() => {
+                navigateToScreen(1);
+            }, 500);
+        }
+        
+        // 解析和清理输入单词
+        function parseAndCleanInputWords(text) {
+            // 1. 将多个连续空格替换为单个空格
+            text = text.replace(/\s+/g, ' ');
+            
+            // 2. 分离出所有单词
+            const words = text.split(' ');
+            
+            // 3. 清理每个单词
+            return words
+                .map(word => word.trim())
+                .filter(word => word.length > 0)
+                .map(word => {
+                    // 情况1：检查是否全由大写字母组成（数量大于等于2）
+                    const isAllUppercase = /^[A-Z]{2,}$/.test(word);
+                    
+                    if (isAllUppercase) {
+                        // 全大写且字母数≥2，直接返回（保持大写）
+                        return word;
+                    }
+                    
+                    // 情况2：否则，只保留字母，去除其他字符，并转换为小写
+                    const cleanedWord = word.replace(/[^a-zA-Z]/g, '');
+                    
+                    if (cleanedWord.length === 0) {
+                        return null; // 过滤掉完全由非字母字符组成的"单词"
+                    }
+                    
+                    return cleanedWord.toLowerCase();
+                })
+                .filter(word => word !== null && word.length > 0); // 过滤掉空字符串和null
+        }
+        
+        // 导航到指定界面
+        function navigateToScreen(index) {
+            if (isTransitioning || index === currentScreenIndex) return;
+            
+            isTransitioning = true;
+            
+            // 更新界面类
+            screens.forEach((screenId, i) => {
+                const screen = document.getElementById(screenId);
+                screen.classList.remove('active', 'prev', 'next');
+                
+                if (i === index) {
+                    screen.classList.add('active');
+                } else if (i < index) {
+                    screen.classList.add('prev');
+                } else {
+                    screen.classList.add('next');
+                }
+            });
+            
+            currentScreenIndex = index;
+            
+            // 如果是导航到Dynamic界面，自动保存模板
+            if (index === 2) {
+                setTimeout(() => {
+                    saveTemplate();
+                }, 100);
+            }
+            
+            setTimeout(() => {
+                isTransitioning = false;
+            }, 400);
+        }
+        
+        // 设置滑动事件
+        function setupSwipeEvents() {
+            const container = document.querySelector('.screen-container');
+            
+            // 触摸事件
+            container.addEventListener('touchstart', function(e) {
+                if (isTransitioning) return;
+                
+                startY = e.touches[0].clientY;
+                isSwiping = true;
+            });
+            
+            container.addEventListener('touchmove', function(e) {
+                if (!isSwiping || isTransitioning) return;
+                
+                e.preventDefault();
+            });
+            
+            container.addEventListener('touchend', function(e) {
+                if (!isSwiping || isTransitioning) return;
+                
+                const endY = e.changedTouches[0].clientY;
+                const deltaY = endY - startY;
+                const screenHeight = window.innerHeight;
+                const swipeDistance = Math.abs(deltaY);
+                const swipeRatio = swipeDistance / screenHeight;
+                
+                if (swipeRatio >= SWIPE_THRESHOLD_PHONE) {
+                    if (deltaY < 0) {
+                        // 向下滑动
+                        if (currentScreenIndex === 0) {
+                            // 界面1向下滑动到界面3
+                            navigateToScreen(2);
+                        } else if (currentScreenIndex === 1) {
+                            // 界面2向下滑动到界面1
+                            navigateToScreen(0);
+                        } else if (currentScreenIndex === 2) {
+                            // 界面3向下滑动到界面1
+                            navigateToScreen(0);
+                        }
+                    } else {
+                        // 向上滑动
+                        if (currentScreenIndex === 0) {
+                            // 界面1向上滑动到界面2
+                            navigateToScreen(1);
+                        } else if (currentScreenIndex === 1) {
+                            // 界面2向上滑动到界面3（只能通过双击）
+                            // 这里不做操作，保留给双击
+                        } else if (currentScreenIndex === 2) {
+                            // 界面3向上滑动到界面1
+                            navigateToScreen(0);
+                        }
+                    }
+                }
+                
+                isSwiping = false;
+            });
+        }
+        
+        // 设置滚动事件
+        function setupScrollEvents() {
+            let wheelDelta = 0;
+            const WHEEL_THRESHOLD = 50; // 滚轮阈值
+            
+            document.addEventListener('wheel', function(e) {
+                if (isTransitioning) return;
+                
+                wheelDelta += e.deltaY;
+                
+                if (Math.abs(wheelDelta) >= WHEEL_THRESHOLD) {
+                    if (wheelDelta > 0) {
+                        // 向下滚动
+                        if (currentScreenIndex === 0) {
+                            // 界面1向下滚动到界面3
+                            navigateToScreen(2);
+                        } else if (currentScreenIndex === 1) {
+                            // 界面2向下滚动到界面1
+                            navigateToScreen(0);
+                        } else if (currentScreenIndex === 2) {
+                            // 界面3向下滚动到界面1
+                            navigateToScreen(0);
+                        }
+                    } else {
+                        // 向上滚动
+                        if (currentScreenIndex === 0) {
+                            // 界面1向上滚动到界面2
+                            navigateToScreen(1);
+                        } else if (currentScreenIndex === 1) {
+                            // 界面2向上滚动到界面3（只能通过双击）
+                            // 这里不做操作，保留给双击
+                        } else if (currentScreenIndex === 2) {
+                            // 界面3向上滚动到界面1
+                            navigateToScreen(0);
+                        }
+                    }
+                    wheelDelta = 0;
+                }
+                
+                e.preventDefault();
+            }, { passive: false });
+        }
+        
+        // 设置手势事件
+        function setupGestureEvents() {
+            const printScreen = document.getElementById('screen-print');
+            const dynamicScreen = document.getElementById('screen-dynamic');
+            let pressStartTime = 0;
+            let isPressing = false;
+            
+            // 界面2：长按复制
+            printScreen.addEventListener('mousedown', function(e) {
+                if (currentScreenIndex !== 1) return;
+                if (e.target.closest('.word-item')) return; // 防止单词元素干扰
+                
+                pressStartTime = Date.now();
+                isPressing = true;
+                
+                longPressTimer = setTimeout(() => {
+                    copyResults();
+                }, LONG_PRESS_DURATION);
+            });
+            
+            printScreen.addEventListener('touchstart', function(e) {
+                if (currentScreenIndex !== 1) return;
+                if (e.target.closest('.word-item')) return;
+                
+                pressStartTime = Date.now();
+                isPressing = true;
+                
+                longPressTimer = setTimeout(() => {
+                    copyResults();
+                }, LONG_PRESS_DURATION);
+            });
+            
+            // 界面2：双击更新并跳转到界面3
+            printScreen.addEventListener('click', function(e) {
+                if (currentScreenIndex !== 1) return;
+                if (e.target.closest('.word-item')) return;
+                
+                clickCount++;
+                
+                if (clickCount === 1) {
+                    clickTimer = setTimeout(() => {
+                        clickCount = 0;
+                    }, DOUBLE_CLICK_DELAY);
+                } else if (clickCount === 2) {
+                    clearTimeout(clickTimer);
+                    clickCount = 0;
+                    updateTemplateAndNavigate();
+                }
+            });
+            
+            // 界面3：双击显示查找框
+            dynamicScreen.addEventListener('dblclick', function(e) {
+                if (currentScreenIndex !== 2) return;
+                if (e.target.closest('.template-line')) return;
+                if (e.target === searchBox || searchBox.contains(e.target)) return;
+                
+                // 双击动态界面显示查找框
+                showSearchBox();
+            });
+            
+            // 界面3：双击显示便利贴（新增）
+            dynamicScreen.addEventListener('click', function(e) {
+                if (currentScreenIndex !== 2) return;
+                if (e.target.closest('.template-line')) return;
+                if (e.target === searchBox || searchBox.contains(e.target)) return;
+                if (e.target === wordsInputBox || wordsInputBox.contains(e.target)) return;
+                
+                clickCount++;
+                
+                if (clickCount === 1) {
+                    clickTimer = setTimeout(() => {
+                        clickCount = 0;
+                    }, DOUBLE_CLICK_DELAY);
+                } else if (clickCount === 2) {
+                    clearTimeout(clickTimer);
+                    clickCount = 0;
+                    // 双击动态界面显示便利贴输入框
+                    showWordsInputBox();
+                }
+            });
+            
+            // 结束按压
+            ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(event => {
+                printScreen.addEventListener(event, function() {
+                    if (isPressing) {
+                        clearTimeout(longPressTimer);
+                        isPressing = false;
+                        
+                        // 如果按压时间超过1秒但未到2秒，显示提示
+                        if (Date.now() - pressStartTime > 1000) {
+                            showCopyIndicator();
+                        }
+                    }
+                });
+            });
+        }
+        
+        // 显示复制指示器
+        function showCopyIndicator() {
+            copyIndicator.style.display = 'block';
+            setTimeout(() => {
+                copyIndicator.style.display = 'none';
+            }, 1000);
+        }
+        
+        // 显示更新指示器
+        function showUpdateIndicator() {
+            updateIndicator.style.display = 'block';
+            setTimeout(() => {
+                updateIndicator.style.display = 'none';
+            }, 1000);
+        }
+        
+        // 更新模板并导航到界面3
+        function updateTemplateAndNavigate() {
+            updateTemplate();
+            navigateToScreen(2);
+        }
+        
+        // 设置查找功能
+        function setupSearchFunction() {
+            // 关闭查找框
+            searchCloseBtn.addEventListener('click', function() {
+                searchBox.style.display = 'none';
+                // 清除高亮
+                const highlightLines = templateEditable.querySelectorAll('.template-line.highlight');
+                highlightLines.forEach(line => {
+                    line.classList.remove('highlight');
+                });
+            });
+            
+            // 查找输入
+            searchInput.addEventListener('input', function() {
+                const searchTerm = this.value.trim().toLowerCase();
+                if (!searchTerm) {
+                    // 清除高亮
+                    const highlightLines = templateEditable.querySelectorAll('.template-line.highlight');
+                    highlightLines.forEach(line => {
+                        line.classList.remove('highlight');
+                    });
+                    return;
+                }
+                
+                // 清除之前的高亮
+                const highlightLines = templateEditable.querySelectorAll('.template-line.highlight');
+                highlightLines.forEach(line => {
+                    line.classList.remove('highlight');
+                });
+                
+                // 查找并高亮匹配的行
+                const lines = templateEditable.querySelectorAll('.template-line');
+                let found = false;
+                
+                lines.forEach((line, index) => {
+                    const text = line.textContent.toLowerCase();
+                    if (text.includes(searchTerm)) {
+                        line.classList.add('highlight');
+                        if (!found) {
+                            // 滚动到第一个匹配行
+                            line.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            found = true;
+                        }
+                    }
+                });
+            });
+            
+            // 点击空白处关闭查找框
+            document.addEventListener('click', function(e) {
+                if (searchBox.style.display === 'block' && 
+                    !searchBox.contains(e.target) && 
+                    !templateEditable.contains(e.target)) {
+                    searchBox.style.display = 'none';
+                    // 清除高亮
+                    const highlightLines = templateEditable.querySelectorAll('.template-line.highlight');
+                    highlightLines.forEach(line => {
+                        line.classList.remove('highlight');
+                    });
+                }
+            });
+        }
+        
+        // 显示查找框
+        function showSearchBox() {
+            searchBox.style.display = 'block';
+            searchInput.focus();
+            searchInput.select();
+        }
+        
+        // 设置便利贴功能
+        function setupStickyNoteFunction() {
+            // 未掌握按钮
+            noteUnmasteredBtn.addEventListener('click', function() {
+                if (noteWords.length === 0) return;
+                
+                const currentWord = noteWords[currentNoteIndex];
+                wordTemplate[currentWord] = 0;
+                saveLocalData();
+                
+                // 移动到下一个单词
+                currentNoteIndex++;
+                if (currentNoteIndex >= noteWords.length) {
+                    currentNoteIndex = 0;
+                }
+                updateNoteDisplay();
+            });
+            
+            // 已掌握按钮
+            noteMasteredBtn.addEventListener('click', function() {
+                if (noteWords.length === 0) return;
+                
+                const currentWord = noteWords[currentNoteIndex];
+                wordTemplate[currentWord] = 1;
+                saveLocalData();
+                
+                // 移动到下一个单词
+                currentNoteIndex++;
+                if (currentNoteIndex >= noteWords.length) {
+                    currentNoteIndex = 0;
+                }
+                updateNoteDisplay();
+            });
+            
+            // 返回按钮
+            noteReturnBtn.addEventListener('click', function() {
+                // 保存历史
+                noteWordsHistory = [...noteWords];
+                saveLocalData();
+                
+                // 关闭便利贴
+                stickyNote.classList.remove('show');
+                setTimeout(() => {
+                    stickyNote.style.display = 'none';
+                }, 300);
+                
+                // 更新模板显示
+                updateTemplateDisplay();
+                updateStats();
+                showMessage(`已保存 ${noteWords.length} 个单词到模板`, "success");
+            });
+            
+            // 返回按钮双击事件
+            let returnBtnClickCount = 0;
+            let returnBtnTimer = null;
+            noteReturnBtn.addEventListener('click', function(e) {
+                returnBtnClickCount++;
+                
+                if (returnBtnClickCount === 1) {
+                    returnBtnTimer = setTimeout(() => {
+                        returnBtnClickCount = 0;
+                    }, DOUBLE_CLICK_DELAY);
+                } else if (returnBtnClickCount === 2) {
+                    clearTimeout(returnBtnTimer);
+                    returnBtnClickCount = 0;
+                    
+                    // 双击返回按钮，显示历史单词输入框
+                    showWordsInputBoxWithHistory();
+                    
+                    // 阻止单机事件
+                    e.stopPropagation();
+                    e.preventDefault();
+                }
+            });
+        }
+        
+        // 更新便利贴显示
+        function updateNoteDisplay() {
+            if (noteWords.length === 0) {
+                noteWordDisplay.textContent = "没有单词";
+                noteUnmasteredBtn.disabled = true;
+                noteMasteredBtn.disabled = true;
+            } else {
+                noteWordDisplay.textContent = noteWords[currentNoteIndex];
+                noteUnmasteredBtn.disabled = false;
+                noteMasteredBtn.disabled = false;
+                
+                // 显示进度
+                noteWordDisplay.title = `第 ${currentNoteIndex + 1} / ${noteWords.length} 个`;
+            }
+        }
+        
+        // 显示单词输入框
+        function showWordsInputBox() {
+            wordsTextarea.value = '';
+            wordsInputBox.style.display = 'block';
+            wordsTextarea.focus();
+        }
+        
+        // 显示带有历史单词的单词输入框
+        function showWordsInputBoxWithHistory() {
+            if (noteWordsHistory.length > 0) {
+                // 按字典顺序排序历史单词
+                const sortedHistory = [...noteWordsHistory].sort((a, b) => {
+                    const minLength = Math.min(a.length, b.length);
+                    for (let i = 0; i < minLength; i++) {
+                        if (a[i] !== b[i]) {
+                            return a[i].localeCompare(b[i]);
+                        }
+                    }
+                    return a.length - b.length;
+                });
+                wordsTextarea.value = sortedHistory.join('\n');
+            } else {
+                wordsTextarea.value = '';
+            }
+            wordsInputBox.style.display = 'block';
+            wordsTextarea.focus();
+        }
+        
+        // 设置单词输入框功能
+        function setupWordsInputFunction() {
+            // 取消按钮
+            wordsCancelBtn.addEventListener('click', function() {
+                wordsInputBox.style.display = 'none';
+            });
+            
+            // 确定按钮
+            wordsSubmitBtn.addEventListener('click', function() {
+                const inputText = wordsTextarea.value.trim();
+                if (!inputText) {
+                    showMessage("请输入单词", "error");
+                    return;
+                }
+                
+                // 解析单词
+                const words = parseWordsForNote(inputText);
+                if (words.length === 0) {
+                    showMessage("未找到有效单词", "error");
+                    return;
+                }
+                
+                // 按字典顺序排序
+                noteWords = words.sort((a, b) => {
+                    const minLength = Math.min(a.length, b.length);
+                    for (let i = 0; i < minLength; i++) {
+                        if (a[i] !== b[i]) {
+                            return a[i].localeCompare(b[i]);
+                        }
+                    }
+                    return a.length - b.length;
+                });
+                
+                currentNoteIndex = 0;
+                
+                // 显示便利贴
+                stickyNote.style.display = 'block';
+                setTimeout(() => {
+                    stickyNote.classList.add('show');
+                }, 10);
+                
+                // 更新显示
+                updateNoteDisplay();
+                
+                // 关闭输入框
+                wordsInputBox.style.display = 'none';
+                
+                showMessage(`已添加 ${words.length} 个单词到便利贴`, "success");
+            });
+        }
+        
+        // 解析便利贴单词
+        function parseWordsForNote(text) {
+            // 分割文本为单词
+            const lines = text.split(/[\n\t]/);
+            const words = [];
+            
+            lines.forEach(line => {
+                const trimmedLine = line.trim();
+                if (trimmedLine) {
+                    // 清理单词
+                    const word = trimmedLine.replace(/[^a-zA-Z]/g, '').toLowerCase();
+                    if (word && word.length > 0) {
+                        words.push(word);
+                    }
+                }
+            });
+            
+            // 去重
+            return [...new Set(words)];
+        }
+        
+        // 从模板文本解析数据
+        function parseTemplateFromText() {
+            const text = templateEditable.textContent.trim();
+            
+            // 如果是placeholder，清空
+            if (text === templateEditable.getAttribute('placeholder')) {
+                wordTemplate = {};
+                return;
+            }
+            
+            wordTemplate = {};
+            
+            if (!text) return;
+            
+            const lines = text.split('\n');
+            lines.forEach(line => {
+                const match = line.match(/^([a-zA-Z]+)[\s\t]+([01])$/);
+                if (match) {
+                    const word = match[1].toLowerCase();
+                    const status = parseInt(match[2]);
+                    wordTemplate[word] = status;
+                }
+            });
+            
+            updateStats();
+        }
+        
+        // 更新模板
+        function updateTemplate() {
+            if (unmasteredWords.length === 0 && newWords.length === 0) {
+                showMessage("没有需要更新的单词", "info");
+                return;
+            }
+            
+            // 将未掌握单词标记为已掌握
+            unmasteredWords.forEach(word => {
+                wordTemplate[word] = 1;
+            });
+            
+            // 添加新单词到模板（排除被用户点击排除的单词）
+            newWords.forEach(word => {
+                if (!excludedWords.has(word) && !wordTemplate.hasOwnProperty(word)) {
+                    wordTemplate[word] = 1; // 新单词标记为已掌握
+                }
+            });
+            
+            // 按字典顺序排序
+            const sortedTemplate = {};
+            Object.keys(wordTemplate).sort((a, b) => {
+                const minLength = Math.min(a.length, b.length);
+                for (let i = 0; i < minLength; i++) {
+                    if (a[i] !== b[i]) {
+                        return a[i].localeCompare(b[i]);
+                    }
+                }
+                return a.length - b.length;
+            }).forEach(key => {
+                sortedTemplate[key] = wordTemplate[key];
+            });
+            
+            wordTemplate = sortedTemplate;
+            
+            // 更新模板显示
+            updateTemplateDisplay();
+            
+            // 保存到本地存储
+            saveLocalData();
+            
+            // 清空筛查结果
+            unmasteredWords = [];
+            newWords = [];
+            excludedWords.clear();
+            
+            // 更新显示
+            updateDisplay();
+            
+            const newWordsAdded = newWords.length - excludedWords.size;
+            showMessage(`模板已更新: ${unmasteredWords.length} 个单词标记为已掌握, ${newWordsAdded} 个新单词已添加`, "success");
+            showUpdateIndicator();
+        }
+        
+        // 更新模板显示
+        function updateTemplateDisplay() {
+            // 更新文本格式
+            let textContent = "";
+            Object.keys(wordTemplate).forEach(word => {
+                textContent += `${word} ${wordTemplate[word]}\n`;
+            });
+            
+            // 清除现有内容
+            templateEditable.innerHTML = '';
+            
+            // 添加格式化行
+            const lines = textContent.split('\n');
+            lines.forEach(line => {
+                if (line.trim()) {
+                    const lineDiv = document.createElement('div');
+                    lineDiv.className = 'template-line';
+                    lineDiv.textContent = line;
+                    templateEditable.appendChild(lineDiv);
+                }
+            });
+            
+            if (!textContent.trim()) {
+                templateEditable.textContent = templateEditable.getAttribute('placeholder');
+                templateEditable.style.color = '#7f8c8d';
+            } else {
+                templateEditable.style.color = '#333';
+            }
+        }
+        
+        // 保存模板
+        function saveTemplate() {
+            // 验证模板格式
+            if (!validateTemplateFormat()) {
+                return;
+            }
+            
+            // 从当前内容中解析模板
+            parseTemplateFromText();
+            
+            // 保存到本地存储
+            saveLocalData();
+            
+            showMessage("模板已保存", "success");
+        }
+        
+        // 验证模板格式
+        function validateTemplateFormat() {
+            const text = templateEditable.textContent.trim();
+            
+            // 如果是placeholder，跳过验证
+            if (text === templateEditable.getAttribute('placeholder')) {
+                return true;
+            }
+            
+            const lines = text.split('\n');
+            let hasError = false;
+            let firstErrorLine = -1;
+            
+            // 清除之前的高亮
+            const errorLines = templateEditable.querySelectorAll('.template-line.error');
+            errorLines.forEach(line => {
+                line.classList.remove('error');
+            });
+            
+            // 重新构建内容并验证
+            templateEditable.innerHTML = '';
+            
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                const lineDiv = document.createElement('div');
+                lineDiv.className = 'template-line';
+                
+                if (!line.trim()) {
+                    // 空行
+                    lineDiv.textContent = '';
+                } else if (!/^[a-zA-Z]+[\s\t]+[01]$/.test(line.trim())) {
+                    // 错误行
+                    hasError = true;
+                    if (firstErrorLine === -1) {
+                        firstErrorLine = i;
+                    }
+                    lineDiv.textContent = line;
+                    lineDiv.className = 'template-line error';
+                } else {
+                    // 正确行
+                    lineDiv.textContent = line;
+                }
+                
+                templateEditable.appendChild(lineDiv);
+            }
+            
+            // 滚动到第一个错误行
+            if (firstErrorLine !== -1) {
+                const errorElements = templateEditable.querySelectorAll('.template-line.error');
+                if (errorElements.length > 0) {
+                    errorElements[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+            
+            if (hasError) {
+                showMessage("模板包含无效格式，已用黄色高亮显示错误行", "error");
+                return false;
+            }
+            
+            return true;
+        }
+        
+        // 复制结果（修复版）
+        function copyResults() {
+            if (unmasteredWords.length === 0 && newWords.length === 0) {
+                showMessage("没有可复制的内容", "info");
+                return;
+            }
+            
+            // 排除被用户点击排除的新单词
+            const newWordsToCopy = newWords.filter(word => !excludedWords.has(word));
+            
+            // 合并所有单词
+            const allWords = [...unmasteredWords, ...newWordsToCopy];
+            
+            if (allWords.length === 0) {
+                showMessage("没有可复制的内容", "info");
+                return;
+            }
+            
+            if (isMobile) {
+                // 手机端
+                if (allWords.length > 100) {
+                    // 超过100个单词
+                    copyForMobileLarge(allWords);
+                } else {
+                    // 100个及以下单词
+                    copyForMobileSmall(allWords);
+                }
+            } else {
+                // PC端
+                copyForPC(allWords);
+            }
+        }
+        
+        // PC端复制
+        function copyForPC(words) {
+            const text = words.join(' ');
+            navigator.clipboard.writeText(text)
+                .then(() => {
+                    showMessage(`已复制 ${words.length} 个单词到剪贴板`, "success");
+                })
+                .catch(err => {
+                    console.error('复制失败: ', err);
+                    showMessage("复制失败，请手动选择文本复制", "error");
+                });
+        }
+        
+        // 移动端小量单词复制（100个及以下）
+        function copyForMobileSmall(words) {
+            // 从后往前逐个复制
+            const copyNext = (index) => {
+                if (index < 0) {
+                    showMessage(`已复制 ${words.length} 个单词到剪贴板`, "success");
+                    return;
+                }
+                
+                navigator.clipboard.writeText(words[index])
+                    .then(() => {
+                        // 延迟一下再复制下一个
+                        setTimeout(() => copyNext(index - 1), 100);
+                    })
+                    .catch(err => {
+                        console.error('复制失败: ', err);
+                        showMessage("复制失败", "error");
+                    });
+            };
+            
+            // 从最后一个开始复制
+            copyNext(words.length - 1);
+        }
+        
+        // 移动端大量单词复制（超过100个）- 修复版
+        function copyForMobileLarge(words) {
+            if (words.length <= 100) {
+                return copyForMobileSmall(words);
+            }
+            
+            const firstPartCount = words.length - 99;
+            const firstPart = words.slice(0, firstPartCount);  // 前面的单词
+            const lastPart = words.slice(firstPartCount);      // 后99个单词
+            
+            showMessage("开始复制单词，请稍候...", "info");
+            
+            // 1. 先一次性复制前面的所有单词
+            const firstPartText = firstPart.join(' ');
+            
+            navigator.clipboard.writeText(firstPartText)
+                .then(() => {
+                    console.log("已复制前", firstPartCount, "个单词为一条记录");
+                    
+                    // 延迟一下，确保第一条保存到剪贴板历史
+                    setTimeout(() => {
+                        // 2. 然后从后往前逐个复制后99个单词
+                        let index = lastPart.length - 1;
+                        
+                        const copyNext = () => {
+                            if (index < 0) {
+                                // 全部复制完成
+                                showMessage(`已复制所有 ${words.length} 个单词到剪贴板`, "success");
+                                return;
+                            }
+                            
+                            navigator.clipboard.writeText(lastPart[index])
+                                .then(() => {
+                                    console.log("已复制单个单词：", lastPart[index]);
+                                    
+                                    index--;
+                                    
+                                    if (index >= 0) {
+                                        // 延迟300ms复制下一个
+                                        setTimeout(copyNext, 300);
+                                    } else {
+                                        // 所有都复制完了
+                                        showMessage(`已复制所有 ${words.length} 个单词到剪贴板`, "success");
+                                    }
+                                })
+                                .catch(err => {
+                                    console.error('复制单个单词失败: ', err);
+                                    showMessage("部分复制失败", "error");
+                                });
+                        };
+                        
+                        // 开始逐个复制后面的单词
+                        copyNext();
+                    }, 300);
+                })
+                .catch(err => {
+                    console.error('复制前面的单词失败: ', err);
+                    showMessage("复制失败", "error");
+                });
+        }
+        
+        // 更新显示
+        function updateDisplay() {
+            // 更新未掌握单词列表
+            updateUnmasteredList();
+            
+            // 更新新单词列表
+            updateNewWordsList();
+            
+            // 更新统计数据
+            updateStats();
+        }
+        
+        // 更新未掌握单词列表
+        function updateUnmasteredList() {
+            unmasteredList.innerHTML = '';
+            
+            if (unmasteredWords.length === 0) {
+                const emptyMsg = document.createElement('div');
+                emptyMsg.textContent = '无';
+                emptyMsg.style.color = '#7f8c8d';
+                emptyMsg.style.fontStyle = 'italic';
+                unmasteredList.appendChild(emptyMsg);
+                return;
+            }
+            
+            unmasteredWords.forEach(word => {
+                const wordElement = document.createElement('div');
+                wordElement.classList.add('word-item', 'unmastered');
+                wordElement.textContent = word;
+                unmasteredList.appendChild(wordElement);
+            });
+        }
+        
+        // 更新新单词列表
+        function updateNewWordsList() {
+            newWordsList.innerHTML = '';
+            
+            if (newWords.length === 0) {
+                const emptyMsg = document.createElement('div');
+                emptyMsg.textContent = '无';
+                emptyMsg.style.color = '#7f8c8d';
+                emptyMsg.style.fontStyle = 'italic';
+                newWordsList.appendChild(emptyMsg);
+                return;
+            }
+            
+            newWords.forEach(word => {
+                const wordElement = document.createElement('div');
+                wordElement.classList.add('word-item', 'new-word');
+                if (excludedWords.has(word)) {
+                    wordElement.classList.add('excluded');
+                }
+                wordElement.textContent = word;
+                wordElement.dataset.word = word;
+                
+                // 添加点击事件
+                wordElement.addEventListener('click', toggleExcludeWord);
+                
+                // 添加长按事件
+                wordElement.addEventListener('mousedown', startLongPress);
+                wordElement.addEventListener('touchstart', startLongPress);
+                wordElement.addEventListener('mouseup', cancelLongPress);
+                wordElement.addEventListener('mouseleave', cancelLongPress);
+                wordElement.addEventListener('touchend', cancelLongPress);
+                wordElement.addEventListener('touchcancel', cancelLongPress);
+                
+                newWordsList.appendChild(wordElement);
+            });
+        }
+        
+        // 切换单词排除状态
+        function toggleExcludeWord(event) {
+            if (editMode) return; // 如果处于编辑模式，不处理点击事件
+            
+            const wordElement = event.currentTarget;
+            const word = wordElement.dataset.word;
+            
+            if (excludedWords.has(word)) {
+                excludedWords.delete(word);
+                wordElement.classList.remove('excluded');
+            } else {
+                excludedWords.add(word);
+                wordElement.classList.add('excluded');
+            }
+            
+            updateStats();
+        }
+        
+        // 开始长按计时
+        function startLongPress(event) {
+            const wordElement = event.currentTarget;
+            
+            wordLongPressTimer = setTimeout(() => {
+                enterEditMode(wordElement);
+            }, WORD_LONG_PRESS_DURATION);
+        }
+        
+        // 取消长按
+        function cancelLongPress() {
+            if (wordLongPressTimer) {
+                clearTimeout(wordLongPressTimer);
+                wordLongPressTimer = null;
+            }
+        }
+        
+        // 进入编辑模式
+        function enterEditMode(wordElement) {
+            if (editMode) return;
+            
+            editMode = true;
+            editingWordElement = wordElement;
+            
+            const originalWord = wordElement.dataset.word;
+            wordElement.classList.add('editing');
+            wordElement.innerHTML = `<input type="text" value="${originalWord}" class="word-edit-input" maxlength="30">`;
+            
+            const input = wordElement.querySelector('.word-edit-input');
+            input.focus();
+            input.select();
+            
+            // 添加编辑完成事件
+            input.addEventListener('blur', finishEditing);
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    finishEditing.call(input);
+                } else if (e.key === 'Escape') {
+                    cancelEditing();
+                }
+            });
+            
+            // 只允许输入字母
+            input.addEventListener('input', (e) => {
+                e.target.value = e.target.value.replace(/[^a-zA-Z]/g, '');
+            });
+        }
+        
+        // 完成编辑
+        function finishEditing() {
+            if (!editMode) return;
+            
+            const input = this;
+            const newWord = input.value.trim();
+            const wordElement = editingWordElement;
+            const originalWord = wordElement.dataset.word;
+            
+            if (newWord && newWord !== originalWord) {
+                // 处理全大写单词
+                let finalWord = newWord;
+                if (/^[A-Z]{2,}$/.test(newWord)) {
+                    // 保持全大写
+                    finalWord = newWord;
+                } else {
+                    // 转换为小写
+                    finalWord = newWord.toLowerCase();
+                }
+                
+                // 更新单词
+                const wordIndex = newWords.indexOf(originalWord);
+                if (wordIndex !== -1) {
+                    newWords[wordIndex] = finalWord;
+                    wordElement.dataset.word = finalWord;
+                    
+                    // 如果被排除，更新排除列表
+                    if (excludedWords.has(originalWord)) {
+                        excludedWords.delete(originalWord);
+                        excludedWords.add(finalWord);
+                    }
+                }
+            }
+            
+            exitEditMode();
+        }
+        
+        // 取消编辑
+        function cancelEditing() {
+            if (!editMode) return;
+            exitEditMode();
+        }
+        
+        // 退出编辑模式
+        function exitEditMode() {
+            if (!editMode) return;
+            
+            editMode = false;
+            const wordElement = editingWordElement;
+            const word = wordElement.dataset.word;
+            
+            wordElement.classList.remove('editing');
+            wordElement.textContent = word;
+            
+            if (excludedWords.has(word)) {
+                wordElement.classList.add('excluded');
+            }
+            
+            editingWordElement = null;
+            
+            // 重新绑定事件
+            wordElement.addEventListener('click', toggleExcludeWord);
+            wordElement.addEventListener('mousedown', startLongPress);
+            wordElement.addEventListener('touchstart', startLongPress);
+        }
+        
+        // 更新统计
+        function updateStats() {
+            const totalWords = Object.keys(wordTemplate).length;
+            
+            document.getElementById('total-words').textContent = totalWords;
+            document.getElementById('unmastered-count').textContent = unmasteredWords.length;
+            document.getElementById('new-words-count').textContent = newWords.length;
+            
+            // 更新界面2的统计
+            document.getElementById('print-total-words').textContent = totalWords;
+            document.getElementById('print-unmastered-count').textContent = unmasteredWords.length;
+            document.getElementById('print-new-words-count').textContent = newWords.length;
+            
+            // 更新界面3的统计
+            document.getElementById('dynamic-total-words').textContent = totalWords;
+            document.getElementById('dynamic-unmastered-count').textContent = unmasteredWords.length;
+            document.getElementById('dynamic-new-words-count').textContent = newWords.length;
+        }
+        
+        // 显示消息
+        function showMessage(message, type) {
+            statusMessage.textContent = message;
+            statusMessage.className = `status-message ${type}`;
+            statusMessage.style.display = 'block';
+            
+            // 3秒后自动隐藏消息
+            setTimeout(() => {
+                statusMessage.style.display = 'none';
+            }, 3000);
+        }
+        
+        // 页面卸载前提示保存
+        window.addEventListener('beforeunload', function(e) {
+            saveLocalData();
+        });
+    </script>
+</body>
+</html>
